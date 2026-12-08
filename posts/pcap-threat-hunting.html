@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hunting seven network attacks in a packet capture, and the two detections I got wrong · Charitha Reddy</title>
+<meta name="description" content="A from-scratch pcap analyzer that finds port scans, ARP spoofing, DNS tunneling, C2 beaconing, SYN floods and cleartext passwords, plus the false positive and false negative that taught me the most.">
+<meta name="author" content="Charitha Reddy">
+<link rel="canonical" href="https://charithareddymr.github.io/posts/pcap-threat-hunting.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Hunting seven network attacks in a packet capture, and the two detections I got wrong · Charitha Reddy">
+<meta property="og:description" content="A from-scratch pcap analyzer that finds port scans, ARP spoofing, DNS tunneling, C2 beaconing, SYN floods and cleartext passwords, plus the false positive and false negative that taught me the most.">
+<meta property="og:url" content="https://charithareddymr.github.io/posts/pcap-threat-hunting.html">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23121519'/%3E%3Ctext x='32' y='42' font-family='monospace' font-size='26' font-weight='700' fill='%23fbfbf9' text-anchor='middle'%3ECR%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css">
+<script>
+  try { var t = localStorage.getItem('theme'); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+</script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="../index.html"><b>Charitha Reddy</b><span>security engineering</span></a>
+    <nav>
+      <a href="../index.html#writing" class="hide-sm">Writing</a>
+      <a href="../projects.html" class="hide-sm">Projects</a>
+      <a href="https://github.com/charithareddymr" target="_blank" rel="noopener">GitHub ↗</a>
+      <button class="toggle" id="toggle" aria-label="Toggle dark mode">☾</button>
+    </nav>
+  </header>
+
+  <article class="post">
+    <a class="back" href="../index.html#writing">← All writing</a>
+    <div class="post-meta">
+      <span class="id">CR-2026-006</span>
+      <span class="tag t-network">NETWORK</span>
+      <span>4 min read</span>
+    </div>
+    <h1>Hunting seven network attacks in a packet capture, and the two detections I got wrong</h1>
+    <p class="lede">Wireshark shows you every packet; it doesn't tell you which ones matter. I wrote a small hunting tool that reads a capture, decodes it from raw bytes, and reports the attacks inside it, each mapped to MITRE ATT&amp;CK with a recommended response. Its first version flagged normal web browsing as reconnaissance and completely missed a SYN flood. Fixing those two was the most useful part of the project.</p>
+
+<h2>What it looks for</h2>
+<table>
+<thead><tr><th>Detector</th><th>Signal</th><th>ATT&amp;CK</th></tr></thead>
+<tbody>
+<tr><td>Port scan</td><td>One source sending SYNs to many ports on one host; SYN-ACK replies reveal the open ports</td><td>T1046</td></tr>
+<tr><td>Host sweep</td><td>ICMP echo or half-open TCP probes to many hosts</td><td>T1018</td></tr>
+<tr><td>SYN flood</td><td>Peak SYN rate to one service with almost no completed handshakes</td><td>T1499.001</td></tr>
+<tr><td>ARP spoofing</td><td>An IP address suddenly claimed by a second MAC address</td><td>T1557.002</td></tr>
+<tr><td>DNS tunneling</td><td>Many long, high-entropy, unique subdomains under one domain</td><td>T1071.004</td></tr>
+<tr><td>Beaconing</td><td>Connections to one destination at near-constant intervals</td><td>T1071</td></tr>
+<tr><td>Cleartext credentials</td><td>FTP, POP3, IMAP and HTTP logins without TLS (passwords masked in output)</td><td>T1040</td></tr>
+</tbody>
+</table>
+<p>I wrote the pcap and pcapng readers and the Ethernet, ARP, IPv4, TCP, UDP, ICMP and DNS decoders by hand instead of using Scapy. Parsing the headers byte by byte forces you to know exactly which field each detection depends on, such as the TCP flag byte that separates a SYN from a SYN-ACK.</p>
+
+<h2>The test capture</h2>
+<p>I generated a 1,303-packet capture of a small office LAN: 60 normal browsing sessions with DNS lookups from five workstations, and seven attacks mixed in. An attacker ping-sweeps the subnet, SYN-scans a file server, and poisons ARP to impersonate the gateway. One infected workstation beacons to a C2 server every 60 seconds and leaks 1,200 bytes through hex-encoded DNS queries. A user logs in to FTP and an intranet page in cleartext, and spoofed sources flood the web server.</p>
+<pre><code>[HIGH] beaconing     10.0.0.23 -&gt; 203.0.113.50:443, 15 times every 60.0s
+                     (jitter 2%)
+[HIGH] port_scan     10.0.0.66 probed 151 ports on 10.0.0.20 in 3.0s;
+                     open: 22, 80, 445
+[HIGH] arp_spoofing  10.0.0.1 claimed by de:ad:be:ef:00:66 (was ...:44:01)
+[HIGH] syn_flood     601 SYNs to 10.0.0.10:80, peak 251/s, 476 source IPs,
+                     0% handshakes completed (likely spoofed)
+[HIGH] dns_tunneling 50 unique subdomains of exfil-demo.net
+                     (avg 53 chars, entropy 3.82 bits/char)
+[HIGH] cleartext     FTP password from 10.0.0.31 to 10.0.0.5:21: W*******
+[MED ] host_sweep    10.0.0.66 pinged 40 hosts</code></pre>
+<p>That is the final result: all seven attacks found, and none of the 60 normal sessions flagged. It took two fixes to get there.</p>
+
+<h2>Mistake 1: browsing looked like a sweep</h2>
+<p>My first sweep rule was "one source, the same port, many hosts". On the first run it reported four workstations for "sweeping" port 443. They were just browsing: opening HTTPS connections to a dozen websites looks exactly like that rule.</p>
+<p>The difference is in the handshake. A browser completes it: SYN, SYN-ACK, ACK. A SYN scanner sends the SYN, reads the reply and never sends the final ACK, so its probes stay half-open. The rule now counts only hosts where the handshake never completed. The false positives disappeared and the real sweep was still caught. A regression test now checks that 39 HTTPS sessions don't trigger it.</p>
+
+<h2>Mistake 2: the flood was diluted away</h2>
+<p>The SYN flood sent 600 SYNs in under three seconds, yet the first version missed it. I had calculated the rate as total SYNs divided by the time between the first and last SYN to that server. Five minutes before the flood, a user had made one legitimate connection to the same server. That single connection stretched the window to 302 seconds, and the "rate" fell to about 2 SYNs per second.</p>
+<p>The fix is to measure the <strong>peak</strong>: the most SYNs in any one-second sliding window, which here is 251. An average over a whole capture hides bursts, and attacks are bursts.</p>
+
+<h2>What a defender does next</h2>
+<p>Each finding comes with a response, and the tool writes a Markdown incident report and an ATT&amp;CK Navigator layer. For ARP spoofing: enable Dynamic ARP Inspection and DHCP snooping on the switch and pin the gateway's ARP entry. For DNS tunneling: block the domain at the resolver and force every client through the internal resolvers. For cleartext logins: reset the credentials, then move to SFTP or HTTPS. The tool exits with code 1 when anything is high severity, so it can run on a schedule or in a pipeline.</p>
+
+<h2>Limitations</h2>
+<ul>
+<li>No TCP reassembly, so a password split across two segments is missed. IPv4 only.</li>
+<li>Thresholds are fixed. A real network needs per-environment baselines and allow-lists for authorized scanners, monitoring systems and CDNs.</li>
+<li>Beaconing with heavy random jitter (above about 15%) gets through. Some C2 frameworks add exactly that to evade timing analysis.</li>
+<li>Encrypted traffic is judged only by timing and volume, not content.</li>
+</ul>
+
+    <div class="repo"><span>Code, 22 tests, the demo capture and its reports</span><a href="https://github.com/charithareddymr/pcap-threat-hunter" target="_blank" rel="noopener">pcap-threat-hunter on GitHub ↗</a></div>
+    <h2>More writing</h2>
+    <ul><li><a class="inline" href="jwt-validation-failures.html">Five ways JWT validation fails, and how to test for them</a></li><li><a class="inline" href="bot-iot-row-id-leakage.html">The row ID that scored 100%: data leakage in the Bot-IoT dataset</a></li><li><a class="inline" href="guardduty-auto-containment.html">Quarantining a compromised EC2 instance in seconds with GuardDuty and Lambda</a></li><li><a class="inline" href="indirect-prompt-injection-rag.html">Hiding instructions in a document: indirect prompt injection in a RAG chatbot</a></li><li><a class="inline" href="owasp-top-10-hands-on.html">Working the OWASP Top 10 by hand: PortSwigger and TryHackMe</a></li></ul>
+  </article>
+
+  <footer>
+    <span>© 2026 Charitha Reddy</span>
+    <div><a href="https://github.com/charithareddymr" target="_blank" rel="noopener">GitHub ↗</a><a href="https://www.linkedin.com/in/charitha-reddy-mr" target="_blank" rel="noopener">LinkedIn ↗</a></div>
+  </footer>
+</div>
+<script>
+  (function () {
+    var root = document.documentElement, btn = document.getElementById('toggle');
+    function paint() { btn.textContent = root.dataset.theme === 'dark' ? '☀' : '☾'; }
+    paint();
+    btn.onclick = function () {
+      root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('theme', root.dataset.theme); } catch (e) {}
+      paint();
+    };
+  })();
+</script>
+</body>
+</html>
