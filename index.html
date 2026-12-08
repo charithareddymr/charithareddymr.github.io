@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Charitha Reddy — Security Engineering</title>
-<meta name="description" content="Charitha Reddy: application and cloud security engineer. Writing and projects on AI security, cloud incident response and ML for intrusion detection.">
+<meta name="description" content="Charitha Reddy: application and cloud security engineer. Writing and projects on AI security, network threat detection, cloud incident response and ML for intrusion detection.">
 <meta name="author" content="Charitha Reddy">
 <link rel="canonical" href="https://charithareddymr.github.io/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Charitha Reddy — Security Engineering">
-<meta property="og:description" content="Charitha Reddy: application and cloud security engineer. Writing and projects on AI security, cloud incident response and ML for intrusion detection.">
+<meta property="og:description" content="Charitha Reddy: application and cloud security engineer. Writing and projects on AI security, network threat detection, cloud incident response and ML for intrusion detection.">
 <meta property="og:url" content="https://charithareddymr.github.io/">
 <meta name="twitter:card" content="summary">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23121519'/%3E%3Ctext x='32' y='42' font-family='monospace' font-size='26' font-weight='700' fill='%23fbfbf9' text-anchor='middle'%3ECR%3C/text%3E%3C/svg%3E">
@@ -35,14 +35,21 @@
   </header>
 
   <section class="hero">
-    <p class="label">Application &amp; cloud security · /home/charithareddymr</p>
+    <p class="label">Application, cloud &amp; network security · /home/charithareddymr</p>
     <h1>Hi, I’m Charitha.</h1>
-    <p class="bio">I'm an application and cloud security engineer finishing an M.S. in Computer Science (AI/ML) at the University at Buffalo. I spent 3+ years at Cognizant securing systems for JPMorgan Chase and T-Mobile: threat modeling, secure code review, pentesting and identity. Now I focus on how AI systems break, and how to defend them.</p>
+    <p class="bio">I'm an application and cloud security engineer finishing an M.S. in Computer Science (AI/ML) at the University at Buffalo. I spent 3+ years at Cognizant securing systems for JPMorgan Chase and T-Mobile: threat modeling, secure code review, pentesting and identity. Now I focus on detecting attacks on the network and on how AI systems break, and how to defend them.</p>
   </section>
 
   <div class="grid">
     <main id="writing">
       <h2 class="sec">Writing</h2>
+      <article class="entry">
+        <span class="id">CR-2026-006</span>
+        <a href="posts/pcap-threat-hunting.html"><h3>Hunting seven network attacks in a packet capture, and the two detections I got wrong</h3></a>
+        <span class="tag t-network">NETWORK</span>
+        <p>I wrote a pcap analyzer from scratch that finds port scans, ARP spoofing, DNS tunneling, beaconing, SYN floods and cleartext passwords. Its first version flagged normal browsing as a sweep and missed a SYN flood entirely.</p>
+        <div class="meta"><span>4 min read</span></div>
+      </article>
       <article class="entry">
         <span class="id">CR-2026-005</span>
         <a href="posts/jwt-validation-failures.html"><h3>Five ways JWT validation fails, and how to test for them</h3></a>
@@ -82,7 +89,7 @@
     <aside>
       <section id="projects">
         <h2 class="sec">Things I’ve made</h2>
-        <ul class="proj"><li><a href="https://github.com/charithareddymr/jwt-auditor" target="_blank" rel="noopener">jwt-auditor ↗</a><span class="d">JWT/OAuth security tester: checks for alg:none, weak secrets, algorithm confusion and more, with a vulnerable demo API</span></li><li><a href="https://github.com/charithareddymr/secure-rag-chatbot" target="_blank" rel="noopener">secure-rag-chatbot ↗</a><span class="d">LLM chatbot with retrieval-layer access control and four prompt-injection defenses; 40 attack tests</span></li><li><a href="https://github.com/charithareddymr/aws-threat-containment" target="_blank" rel="noopener">aws-threat-containment ↗</a><span class="d">Automated GuardDuty response: EC2 quarantine, forensic snapshots, key deactivation</span></li><li><a href="https://github.com/charithareddymr/iot-botnet-detection" target="_blank" rel="noopener">iot-botnet-detection ↗</a><span class="d">5 models on Bot-IoT with leakage-aware evaluation</span></li><li><a href="https://github.com/charithareddymr/fake-news-detection" target="_blank" rel="noopener">fake-news-detection ↗</a><span class="d">Team project: RNN, LSTM and DistilBERT; I fixed the RNN and led error analysis</span></li></ul>
+        <ul class="proj"><li><a href="https://github.com/charithareddymr/pcap-threat-hunter" target="_blank" rel="noopener">pcap-threat-hunter ↗</a><span class="d">Finds scans, ARP spoofing, DNS tunneling, beaconing, SYN floods and cleartext passwords in Wireshark captures; maps to ATT&amp;CK</span></li><li><a href="https://github.com/charithareddymr/jwt-auditor" target="_blank" rel="noopener">jwt-auditor ↗</a><span class="d">JWT/OAuth security tester: checks for alg:none, weak secrets, algorithm confusion and more, with a vulnerable demo API</span></li><li><a href="https://github.com/charithareddymr/secure-rag-chatbot" target="_blank" rel="noopener">secure-rag-chatbot ↗</a><span class="d">LLM chatbot with retrieval-layer access control and four prompt-injection defenses; 40 attack tests</span></li><li><a href="https://github.com/charithareddymr/aws-threat-containment" target="_blank" rel="noopener">aws-threat-containment ↗</a><span class="d">Automated GuardDuty response: EC2 quarantine, forensic snapshots, key deactivation</span></li><li><a href="https://github.com/charithareddymr/iot-botnet-detection" target="_blank" rel="noopener">iot-botnet-detection ↗</a><span class="d">5 models on Bot-IoT with leakage-aware evaluation</span></li><li><a href="https://github.com/charithareddymr/fake-news-detection" target="_blank" rel="noopener">fake-news-detection ↗</a><span class="d">Team project: RNN, LSTM and DistilBERT; I fixed the RNN and led error analysis</span></li></ul>
         <a class="all" href="projects.html">All projects →</a>
       </section>
       <section>
